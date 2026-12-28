@@ -1,0 +1,41 @@
+name: Factorium direct production dependency audit
+
+# Publishes signed, reusable price-0 records for direct production dependencies
+# from the root package.json only. This is not a security certification.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Restore optional publisher credentials
+        env:
+          FACTORIUM_PUBLISHER_CREDS: ${{ secrets.FACTORIUM_PUBLISHER_CREDS }}
+        run: |
+          if [ -n "${FACTORIUM_PUBLISHER_CREDS:-}" ]; then
+            install -d -m 700 "$HOME/.factorium"
+            printf '%s' "$FACTORIUM_PUBLISHER_CREDS" | base64 --decode > "$HOME/.factorium/credentials.json"
+            chmod 600 "$HOME/.factorium/credentials.json"
+          fi
+
+      - name: Publish direct production dependency audits
+        run: >-
+          npx --yes --package=github:FactoriumNetwork/factorium#e6abdf47339bcf6b7ea5175b1d27d2df3bd4c228
+          factorium publish --from-package-json --price 0 --stake 0
